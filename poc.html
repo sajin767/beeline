@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BeeLine Reader Algorithm POC</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            line-height: 1.6;
+            padding: 40px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        #text-container {
+            font-size: 20px;
+        }
+        /* Hidden spans for calculation */
+        .calc-word {
+            display: inline-block;
+        }
+        /* Controls */
+        .controls {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f0f0f0;
+            border-radius: 8px;
+        }
+        button {
+            padding: 8px 16px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="controls">
+        <button id="apply-btn">Apply Gradient (BeeLine Effect)</button>
+        <button id="reset-btn">Reset</button>
+    </div>
+
+    <div id="text-container">
+        The history of space exploration is a testament to human curiosity and ingenuity. For centuries, our ancestors looked up at the stars and wondered what lay beyond our world. The space age truly began in the mid-20th century, driven by the intense geopolitical rivalry of the Cold War. In 1957, the Soviet Union successfully launched Sputnik 1, the first artificial Earth satellite. This monumental achievement shocked the world and triggered the Space Race. Just a few years later, in 1961, Yuri Gagarin became the first human to journey into outer space, orbiting the Earth in the Vostok 1 spacecraft. The United States quickly responded with its Apollo program, aiming for the ultimate prize: landing a man on the moon. On July 20, 1969, Apollo 11 fulfilled that dream as Neil Armstrong took his historic "one small step." Today, space exploration has evolved into an international collaborative effort, with the International Space Station serving as a continuously inhabited outpost. Looking to the future, humanity sets its sights on Mars, eager to expand our presence in the solar system.
+    </div>
+
+    <script>
+        const container = document.getElementById('text-container');
+        const originalText = container.innerText;
+
+        // Gradient sequence (similar to standard BeeLine)
+        const sequence = [
+            { start: [0, 0, 0], end: [255, 0, 0] },       // Black -> Red
+            { start: [255, 0, 0], end: [0, 0, 255] },     // Red -> Blue
+            { start: [0, 0, 255], end: [0, 0, 0] },       // Blue -> Black
+        ];
+
+        // Interpolate between two RGB colors
+        function interpolateColor(color1, color2, factor) {
+            const result = color1.map((c, i) => Math.round(c + factor * (color2[i] - c)));
+            return `rgb(${result[0]}, ${result[1]}, ${result[2]})`;
+        }
+
+        function applyBeeLineEffect() {
+            container.innerHTML = '';
+            const words = originalText.split(/(\s+)/); // keep spaces
+
+            // 1. Wrap words in spans to measure them
+            const spans = words.map(word => {
+                if (!word.trim()) {
+                    // It's whitespace, just append as text node so it wraps naturally
+                    const node = document.createTextNode(word);
+                    container.appendChild(node);
+                    return null;
+                }
+                const span = document.createElement('span');
+                span.innerText = word;
+                container.appendChild(span);
+                return span;
+            }).filter(span => span !== null);
+
+            // 2. Measure lines based on vertical offset
+            const lines = [];
+            let currentLine = [];
+            let lastTop = -1;
+
+            spans.forEach(span => {
+                const top = span.getBoundingClientRect().top;
+                if (top > lastTop && lastTop !== -1) {
+                    // New line detected
+                    lines.push(currentLine);
+                    currentLine = [];
+                }
+                currentLine.push(span);
+                lastTop = top;
+            });
+            if (currentLine.length > 0) {
+                lines.push(currentLine);
+            }
+
+            // 3. Apply color gradients per line
+            let cycleIndex = 0;
+            lines.forEach((line, lineIndex) => {
+                const gradient = sequence[cycleIndex];
+                
+                // Calculate total character length of the line to smooth out gradient
+                const totalChars = line.reduce((sum, span) => sum + span.innerText.length, 0);
+                let charCount = 0;
+
+                line.forEach(span => {
+                    const wordText = span.innerText;
+                    span.innerHTML = ''; // Clear the word
+                    
+                    // Break word down to characters for smooth coloring
+                    for (let i = 0; i < wordText.length; i++) {
+                        const charSpan = document.createElement('span');
+                        charSpan.innerText = wordText[i];
+                        
+                        const factor = totalChars > 1 ? charCount / (totalChars - 1) : 0;
+                        charSpan.style.color = interpolateColor(gradient.start, gradient.end, factor);
+                        
+                        span.appendChild(charSpan);
+                        charCount++;
+                    }
+                });
+
+                cycleIndex = (cycleIndex + 1) % sequence.length;
+            });
+        }
+
+        function resetText() {
+            container.innerHTML = originalText;
+        }
+
+        document.getElementById('apply-btn').addEventListener('click', applyBeeLineEffect);
+        document.getElementById('reset-btn').addEventListener('click', resetText);
+
+        // Optional: Re-run on resize
+        let resizeTimeout;
+        window.addEventListener('resize', () => {
+            if (container.innerHTML !== originalText) {
+                clearTimeout(resizeTimeout);
+                resizeTimeout = setTimeout(() => {
+                    resetText();
+                    applyBeeLineEffect();
+                }, 200);
+            }
+        });
+    </script>
+</body>
+</html>

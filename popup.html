@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --fg: #1a1a1a;
+      --muted: #6b7280;
+      --border: #d5d5d8;
+      --track-off: #c7c7cc;
+      --accent: #007bff;
+    }
+
+    /* Follow the operating system, like the page-content dark mode does. */
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1c1c1e;
+        --fg: #f2f2f7;
+        --muted: #9ca3af;
+        --border: #48484a;
+        --track-off: #48484a;
+      }
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      width: 210px;
+      margin: 0;
+      padding: 16px;
+      background-color: var(--bg);
+      color: var(--fg);
+    }
+    h2 {
+      margin: 0 0 12px;
+      font-size: 14px;
+      letter-spacing: .01em;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .row-label {
+      font-size: 13px;
+    }
+    .switch {
+      position: relative;
+      display: inline-flex;
+      flex: none;
+      cursor: pointer;
+    }
+    .switch input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .track {
+      display: inline-flex;
+      align-items: center;
+      box-sizing: border-box;
+      width: 42px;
+      height: 24px;
+      padding: 3px;
+      border-radius: 999px;
+      background-color: var(--track-off);
+      transition: background-color .18s ease;
+    }
+    .thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background-color: #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+      transition: transform .18s ease;
+    }
+    .switch input:checked + .track {
+      background-color: var(--accent);
+    }
+    .switch input:checked + .track .thumb {
+      transform: translateX(18px);
+    }
+    .switch input:focus-visible + .track {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    #hint {
+      margin: 10px 0 0;
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: var(--muted);
+      min-height: 15px;
+    }
+  </style>
+</head>
+<body>
+  <h2>Gradient Reader</h2>
+  <div class="row">
+    <span class="row-label" id="status">Off</span>
+    <label class="switch">
+      <input type="checkbox" id="toggle" aria-label="Enable gradient text">
+      <span class="track"><span class="thumb"></span></span>
+    </label>
+  </div>
+  <p id="hint"></p>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+#!/bin/sh
+# KOReader launcher for the Kindle library.
+#
+# The Kindle framework treats any *executable* handled file dropped in
+# documents/ as a launchable "book". Naming this script koreader.azw3 makes
+# KOReader appear in the Library and open with a tap.
+#
+# It must NOT be a bare copy of koreader/koreader.sh: that script derives its
+# own directory from "$0" (which would be documents/, not koreader/), so it
+# would look for its libraries, libraries and Lua paths in the wrong place.
+# Instead this locates the real install and runs the real launcher from it,
+# handing over the arguments the framework passed.
+
+KOREADER_DIR="/mnt/us/koreader"
+
+if [ ! -x "${KOREADER_DIR}/koreader.sh" ]; then
+    # Fall back to a few other plausible locations before giving up.
+    for candidate in /mnt/us/extensions/koreader/koreader.sh \
+                     /mnt/base-us/koreader/koreader.sh; do
+        if [ -x "$candidate" ]; then
+            KOREADER_DIR="$(dirname "$candidate")"
+            break
+        fi
+    done
+fi
+
+if [ ! -x "${KOREADER_DIR}/koreader.sh" ]; then
+    echo "KOReader not found at ${KOREADER_DIR}" > /tmp/koreader-launcher.log 2>&1
+    exit 1
+fi
+
+exec "${KOREADER_DIR}/koreader.sh" --kual "$@"
