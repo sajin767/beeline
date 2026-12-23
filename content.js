@@ -279,10 +279,15 @@
     'BUTTON', 'SVG', 'CANVAS', 'IFRAME', 'OBJECT', 'EMBED', 'VIDEO', 'AUDIO',
   ]);
 
-  const originalDOMMap = new Map();      // element -> { html } as it was before
+  const wrappedElements = new Set();     // elements whose text nodes we wrapped
   const appliedSequence = new WeakMap(); // element -> the palette it currently has
   const wordSpans = new WeakMap();       // element -> the word spans we created
   const ourSpans = new WeakSet();        // every span we made, so we never re-wrap one
+
+  // Live regions are owned and updated incrementally by the page. Replacing
+  // their text nodes detaches the nodes the renderer is still writing to, which
+  // can make streamed responses stop or revert to an earlier partial message.
+  const LIVE_REGION_SELECTOR = '[aria-live]:not([aria-live="off"]), [aria-busy="true"]';
 
   function collectWrappableTextNodes(root) {
     const nodes = [];
@@ -297,6 +302,7 @@
         } else if (child.nodeType === 1) {
           if (ourSpans.has(child)) continue;
           if (SKIP_TAGS.has(child.tagName) || child.isContentEditable) continue;
+          if (child.matches(LIVE_REGION_SELECTOR)) continue;
           visit(child);
         }
       }
@@ -310,6 +316,8 @@
   // Returns null when there is nothing to wrap, which is how a nested <li> that
   // an ancestor already covered reports itself as done.
   function ensureWrapped(el) {
+    if (el.closest(LIVE_REGION_SELECTOR)) return null;
+
     const existing = wordSpans.get(el);
     if (existing && existing.length && existing[0].isConnected && el.contains(existing[0])) {
       return existing;
@@ -412,11 +420,21 @@
   }
 
   function restoreElement(el) {
-    const original = originalDOMMap.get(el);
-    if (!original) return;
+    if (!wrappedElements.has(el)) return;
 
-    el.innerHTML = original.html;
-    originalDOMMap.delete(el);
+    // Unwrap only our own spans. Replacing innerHTML with an old snapshot would
+    // delete text the page added later and recreate elements the page owns.
+    const spans = wordSpans.get(el) || [];
+    for (const span of spans) {
+      const parent = span.parentNode;
+      if (!parent) continue;
+
+      while (span.firstChild) parent.insertBefore(span.firstChild, span);
+      parent.removeChild(span);
+      ourSpans.delete(span);
+    }
+
+    wrappedElements.delete(el);
     appliedSequence.delete(el);
     wordSpans.delete(el);
   }
@@ -429,7 +447,7 @@
   function refresh(force) {
     withoutObserving(() => {
       if (!enabled) {
-        for (const el of Array.from(originalDOMMap.keys())) restoreElement(el);
+        for (const el of Array.from(wrappedElements)) restoreElement(el);
         return;
       }
 
@@ -443,19 +461,18 @@
         if (el.textContent.length <= MIN_PARAGRAPH_LENGTH) continue;
 
         const sequence = getSequence(el, cache);
-        const original = originalDOMMap.get(el);
-        if (!force && original && appliedSequence.get(el) === sequence && wordSpans.has(el)) continue;
+        const wrapped = wrappedElements.has(el);
+        if (!force && wrapped && appliedSequence.get(el) === sequence && wordSpans.has(el)) continue;
 
-        work.push({ el, sequence, original });
+        work.push({ el, sequence });
       }
 
       // Phase 2 - wrap the words. Writes only.
       const pending = [];
       for (const item of work) {
-        const beforeHtml = item.original ? null : item.el.innerHTML;
         const spans = ensureWrapped(item.el);
-        if (!spans) continue; // an ancestor we already wrapped covers this element
-        if (!item.original) originalDOMMap.set(item.el, { html: beforeHtml });
+        if (!spans) continue; // live region, or an ancestor already covers this element
+        wrappedElements.add(item.el);
 
         item.spans = spans;
         pending.push(item);
